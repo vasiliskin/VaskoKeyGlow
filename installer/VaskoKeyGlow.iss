@@ -1,7 +1,7 @@
 ; VaskoKeyGlow — скрипт установщика Inno Setup
-; Сборка: iscc /DAppVersion=0.1.0 installer/VaskoKeyGlow.iss
+; Сборка: iscc /DAppVersion=0.2.0 installer/VaskoKeyGlow.iss
 #ifndef AppVersion
-  #define AppVersion "0.1.0"
+  #define AppVersion "0.2.0"
 #endif
 
 [Setup]
@@ -22,7 +22,7 @@ Name: "desktopicon"; Description: "Ярлык на рабочий стол"; Fla
 Name: "autorun"; Description: "Запускать с Windows"; Flags: unchecked
 
 [Files]
-Source: "..\..\publish\VaskoKeyGlow.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\publish\VaskoKeyGlow.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\VaskoKeyGlow"; Filename: "{app}\VaskoKeyGlow.exe"
