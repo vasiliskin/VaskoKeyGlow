@@ -31,7 +31,7 @@ public sealed class OverlayForm : Form
     public OverlayForm(Settings settings)
     {
         _settings = settings;
-        _rows = KeyboardModel.Build(settings.IsoLayout);
+        _rows = KeyboardModel.Build(settings.IsoLayout, settings.Enter);
         _targetOpacity = settings.OpacityPercent / 100.0;
 
         FormBorderStyle = FormBorderStyle.None;
@@ -66,6 +66,8 @@ public sealed class OverlayForm : Form
         }
     }
 
+    public bool AnyKeyActive => _pressed.Count > 0;
+
     public void OnKey(int vk, bool isDown)
     {
         _lastActivity = DateTime.UtcNow;
@@ -81,7 +83,7 @@ public sealed class OverlayForm : Form
 
     public void ApplySettings()
     {
-        _rows = KeyboardModel.Build(_settings.IsoLayout);
+        _rows = KeyboardModel.Build(_settings.IsoLayout, _settings.Enter);
         _targetOpacity = _settings.OpacityPercent / 100.0;
         Opacity = _targetOpacity;
         _lastActivity = DateTime.UtcNow;
@@ -266,7 +268,8 @@ public sealed class OverlayForm : Form
             foreach (var key in row)
             {
                 int w = (int)(key.Width * unit);
-                var rect = new Rectangle(x, y, w - gap, unit - gap);
+                int h = unit - gap + (key.RowSpan - 1) * (unit + gap);
+                var rect = new Rectangle(x, y, w - gap, h);
                 bool pressed = _pressed.Contains(key.Vk);
 
                 Color baseColor = KeyboardModel.FingerColor(key.Finger);
@@ -275,8 +278,29 @@ public sealed class OverlayForm : Form
                 using var keyBrush = new SolidBrush(fill);
                 using var keyBorder = new Pen(pressed ? Color.White : Color.FromArgb(110, 110, 110),
                     pressed ? 2 : 1);
-                g.FillRectangle(keyBrush, rect);
-                g.DrawRectangle(keyBorder, rect);
+
+                if (key.LShape)
+                {
+                    // Г-образный Enter: верхняя часть поднимается на ряд вверх и шире на четверть юнита
+                    int ext = unit / 4;
+                    int rowH = unit + gap;
+                    Point[] pts =
+                    {
+                        new(rect.X - ext, rect.Y - rowH),
+                        new(rect.Right, rect.Y - rowH),
+                        new(rect.Right, rect.Bottom),
+                        new(rect.X, rect.Bottom),
+                        new(rect.X, rect.Y),
+                        new(rect.X - ext, rect.Y),
+                    };
+                    g.FillPolygon(keyBrush, pts);
+                    g.DrawPolygon(keyBorder, pts);
+                }
+                else
+                {
+                    g.FillRectangle(keyBrush, rect);
+                    g.DrawRectangle(keyBorder, rect);
+                }
 
                 string label = _labels.TryGetValue(key.Vk, out var l) ? l : key.Fallback;
                 if (!string.IsNullOrEmpty(label))
