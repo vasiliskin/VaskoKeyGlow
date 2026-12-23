@@ -2,7 +2,8 @@ namespace VaskoKeyGlow;
 
 /// <summary>
 /// Полупрозрачное окно-подсказка поверх всех окон.
-/// Обычный режим: click-through. Режим перемещения: перетаскивается мышью.
+/// Обычный режим: click-through. Перемещение: зажать Ctrl+Alt и тянуть мышью
+/// или включить режим перемещения из трея.
 /// </summary>
 public sealed class OverlayForm : Form
 {
@@ -19,6 +20,7 @@ public sealed class OverlayForm : Form
 
     private IntPtr _hkl = IntPtr.Zero;
     private bool _moveMode;
+    private bool _interactive;   // окно принимает мышь (режим перемещения или зажатые Ctrl+Alt)
     private Point _dragOffset;
     private DateTime _lastActivity = DateTime.UtcNow;
 
@@ -61,9 +63,25 @@ public sealed class OverlayForm : Form
         set
         {
             _moveMode = value;
-            ApplyClickThrough(!value);
-            Invalidate();
+            UpdateInteractivity();
         }
+    }
+
+    private bool CtrlAltDown =>
+        (_pressed.Contains(Vk.LCONTROL) || _pressed.Contains(Vk.RCONTROL)) &&
+        (_pressed.Contains(Vk.LMENU) || _pressed.Contains(Vk.RMENU));
+
+    /// <summary>
+    /// Окно становится кликабельным в режиме перемещения или пока зажаты Ctrl+Alt.
+    /// Пока идёт перетаскивание (Capture), интерактивность не отпускаем.
+    /// </summary>
+    private void UpdateInteractivity()
+    {
+        bool want = _moveMode || CtrlAltDown || (_interactive && Capture);
+        if (want == _interactive) return;
+        _interactive = want;
+        ApplyClickThrough(!want);
+        Invalidate();
     }
 
     public bool AnyKeyActive => _pressed.Count > 0;
@@ -79,6 +97,7 @@ public sealed class OverlayForm : Form
             else { _pressed.Remove(Vk.LSHIFT); _pressed.Remove(Vk.RSHIFT); changed = true; }
         }
         if (changed) RefreshLabels();
+        UpdateInteractivity();
     }
 
     public void ApplySettings()
@@ -214,7 +233,7 @@ public sealed class OverlayForm : Form
     protected override void OnMouseDown(MouseEventArgs e)
     {
         base.OnMouseDown(e);
-        if (_moveMode && e.Button == MouseButtons.Left)
+        if (_interactive && e.Button == MouseButtons.Left)
         {
             _dragOffset = e.Location;
             Capture = true;
@@ -224,7 +243,7 @@ public sealed class OverlayForm : Form
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
-        if (_moveMode && Capture && e.Button == MouseButtons.Left)
+        if (_interactive && Capture && e.Button == MouseButtons.Left)
         {
             Location = new Point(Location.X + e.X - _dragOffset.X, Location.Y + e.Y - _dragOffset.Y);
         }
@@ -233,12 +252,13 @@ public sealed class OverlayForm : Form
     protected override void OnMouseUp(MouseEventArgs e)
     {
         base.OnMouseUp(e);
-        if (_moveMode)
+        if (_interactive)
         {
             Capture = false;
             _settings.PosX = Location.X;
             _settings.PosY = Location.Y;
             _settings.Save();
+            UpdateInteractivity(); // если Ctrl+Alt отпущены во время перетаскивания — вернуть click-through
         }
     }
 
@@ -253,8 +273,8 @@ public sealed class OverlayForm : Form
         int pad = gap * 2;
 
         using var bgBrush = new SolidBrush(Color.FromArgb(30, 30, 30));
-        using var borderPen = new Pen(_moveMode ? Color.OrangeRed : Color.FromArgb(90, 90, 90),
-            _moveMode ? 2 : 1);
+        using var borderPen = new Pen(_interactive ? Color.OrangeRed : Color.FromArgb(90, 90, 90),
+            _interactive ? 2 : 1);
         g.FillRectangle(bgBrush, ClientRectangle);
         g.DrawRectangle(borderPen, 0, 0, Width - 1, Height - 1);
 
