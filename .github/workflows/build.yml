@@ -1,0 +1,57 @@
+name: Build & Release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Read version
+        id: ver
+        shell: pwsh
+        run: |
+          $xml = [xml](Get-Content src/VaskoKeyGlow.csproj)
+          "version=$($xml.Project.PropertyGroup.Version)" >> $env:GITHUB_OUTPUT
+
+      - name: Publish
+        run: dotnet publish src/VaskoKeyGlow.csproj -c Release -o publish
+
+      - name: Portable zip
+        shell: pwsh
+        run: Compress-Archive publish/VaskoKeyGlow.exe "VaskoKeyGlow-${{ steps.ver.outputs.version }}-portable.zip"
+
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Build installer
+        run: iscc /DAppVersion=${{ steps.ver.outputs.version }} installer/VaskoKeyGlow.iss
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: |
+            VaskoKeyGlow-*-portable.zip
+            installer/Output/VaskoKeyGlow-*-setup.exe
+
+      - name: Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', steps.ver.outputs.version) }}
+          name: VaskoKeyGlow ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', steps.ver.outputs.version) }}
+          files: |
+            VaskoKeyGlow-*-portable.zip
+            installer/Output/VaskoKeyGlow-*-setup.exe
