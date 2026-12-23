@@ -10,6 +10,13 @@ public sealed class SettingsForm : Form
 {
     private static readonly string[] ScaleValues = { "S", "M", "L" };
     private static readonly string[] ScaleNames = { "S — мелкий", "M — средний", "L — крупный" };
+    private static readonly string[] EnterValues = { "ansi", "iso", "big" };
+    private static readonly string[] EnterNames =
+    {
+        "Широкий, в один ряд (ANSI)",
+        "Г-образный, на два ряда (ISO)",
+        "Большой прямоугольный, на два ряда",
+    };
 
     public SettingsForm(Settings settings, Action applyLive)
     {
@@ -20,7 +27,7 @@ public sealed class SettingsForm : Form
         MaximizeBox = false;
         MinimizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
-        ClientSize = new Size(360, 260);
+        ClientSize = new Size(360, 310);
 
         int y = 16;
 
@@ -28,15 +35,26 @@ public sealed class SettingsForm : Form
         var trackOpacity = new TrackBar
         {
             Left = 180, Top = y, Width = 160, Minimum = 10, Maximum = 100,
-            Value = Math.Clamp(settings.OpacityPercent, 10, 100), TickFrequency = 10,
+            Value = Math.Clamp(settings.OpacityPercent, 10, 100),
+            TickFrequency = 10, SmallChange = 10, LargeChange = 10,
         };
+        bool snapping = false;
         void UpdateOpacityLabel() =>
             lblOpacity.Text = $"Прозрачность: {trackOpacity.Value} %";
         UpdateOpacityLabel();
         trackOpacity.ValueChanged += (_, _) =>
         {
+            if (snapping) return;
+            int snapped = (int)Math.Round(trackOpacity.Value / 10.0) * 10;
+            snapped = Math.Clamp(snapped, 10, 100);
+            if (snapped != trackOpacity.Value)
+            {
+                snapping = true;
+                trackOpacity.Value = snapped;
+                snapping = false;
+            }
             UpdateOpacityLabel();
-            settings.OpacityPercent = trackOpacity.Value;
+            settings.OpacityPercent = snapped;
             applyLive();
         };
         y += 48;
@@ -73,10 +91,25 @@ public sealed class SettingsForm : Form
 
         var chkIso = new CheckBox
         {
-            Text = "Схема ISO (доп. клавиша у левого Shift)", Left = 16, Top = y, Width = 330,
+            Text = "Доп. клавиша у левого Shift (ISO)", Left = 16, Top = y, Width = 330,
             Checked = settings.IsoLayout,
         };
         chkIso.CheckedChanged += (_, _) => { settings.IsoLayout = chkIso.Checked; applyLive(); };
+        y += 36;
+
+        var lblEnter = new Label { Text = "Клавиша Enter:", Left = 16, Top = y + 4, Width = 110 };
+        var comboEnter = new ComboBox
+        {
+            Left = 130, Top = y, Width = 215, DropDownStyle = ComboBoxStyle.DropDownList,
+        };
+        comboEnter.Items.AddRange(EnterNames);
+        int enterIndex = Array.IndexOf(EnterValues, settings.EnterStyle);
+        comboEnter.SelectedIndex = enterIndex >= 0 ? enterIndex : 0;
+        comboEnter.SelectedIndexChanged += (_, _) =>
+        {
+            settings.EnterStyle = EnterValues[comboEnter.SelectedIndex];
+            applyLive();
+        };
         y += 44;
 
         var btnOk = new Button { Text = "OK", DialogResult = DialogResult.OK, Left = 160, Top = y, Width = 85 };
@@ -93,6 +126,7 @@ public sealed class SettingsForm : Form
                 settings.FadeEnabled = original.FadeEnabled;
                 settings.FadeSeconds = original.FadeSeconds;
                 settings.IsoLayout = original.IsoLayout;
+                settings.EnterStyle = original.EnterStyle;
                 applyLive();
             }
         };
@@ -100,7 +134,7 @@ public sealed class SettingsForm : Form
         Controls.AddRange(new Control[]
         {
             lblOpacity, trackOpacity, lblScale, comboScale,
-            chkFade, numFade, lblFadeSec, chkIso, btnOk, btnCancel,
+            chkFade, numFade, lblFadeSec, chkIso, lblEnter, comboEnter, btnOk, btnCancel,
         });
         AcceptButton = btnOk;
         CancelButton = btnCancel;
