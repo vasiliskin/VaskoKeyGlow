@@ -111,7 +111,8 @@ public static class Updater
     }
 
     /// <summary>
-    /// Запускает cmd-скрипт: ждёт завершения текущего процесса,
+    /// Запускает cmd-скрипт: ждёт завершения текущего процесса (до ~15 с,
+    /// затем принудительно снимает оставшиеся экземпляры),
     /// ставит обновление (silent-установщик или замена exe) и перезапускает приложение.
     /// </summary>
     public static void LaunchInstallerAndExit(string downloadedFile)
@@ -119,10 +120,18 @@ public static class Updater
         string exe = Application.ExecutablePath;
         string script = Path.Combine(Path.GetTempPath(), "vaskokeyglow-update.cmd");
 
+        // Ждём завершения текущего процесса до ~15 секунд,
+        // затем принудительно снимаем все оставшиеся экземпляры (страховка от гонок)
         string waitLoop =
+            "set /a tries=0\r\n" +
             ":wait\r\n" +
             $"tasklist /FI \"PID eq {Environment.ProcessId}\" /NH | find /I \"VaskoKeyGlow\" >nul\r\n" +
-            "if not errorlevel 1 (timeout /t 1 /nobreak >nul & goto wait)\r\n";
+            "if errorlevel 1 goto gone\r\n" +
+            "set /a tries+=1\r\n" +
+            "if %tries% geq 15 (taskkill /F /IM VaskoKeyGlow.exe >nul 2>&1 & goto gone)\r\n" +
+            "timeout /t 1 /nobreak >nul\r\n" +
+            "goto wait\r\n" +
+            ":gone\r\n";
 
         string body = "@echo off\r\n" + waitLoop +
             (IsInstalled
