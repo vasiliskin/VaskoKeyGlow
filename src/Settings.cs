@@ -10,6 +10,7 @@ public sealed class Settings
     public bool FadeEnabled { get; set; } = true;
     public int FadeSeconds { get; set; } = 5;
     public bool IsoLayout { get; set; }
+    public string EnterStyle { get; set; } = "ansi";   // ansi / iso / big
     public bool AutoStart { get; set; }
     public int PosX { get; set; } = -1;
     public int PosY { get; set; } = -1;
@@ -20,6 +21,14 @@ public sealed class Settings
 
     [JsonIgnore]
     public int KeyUnit => Scale switch { "S" => 30, "L" => 48, _ => 38 };
+
+    [JsonIgnore]
+    public EnterStyle Enter => EnterStyle switch
+    {
+        "iso" => VaskoKeyGlow.EnterStyle.Iso,
+        "big" => VaskoKeyGlow.EnterStyle.Big,
+        _ => VaskoKeyGlow.EnterStyle.Ansi,
+    };
 
     public static Settings Load()
     {
