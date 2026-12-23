@@ -41,6 +41,7 @@ public sealed class TrayApp : ApplicationContext
         menu.Items.Add("Настройки…", null, (_, _) => OpenSettings());
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Проверить обновления…", null, async (_, _) => await CheckUpdates(manual: true));
+        menu.Items.Add("О программе", null, (_, _) => { using var f = new AboutForm(); f.ShowDialog(); });
         menu.Items.Add(_autostartItem);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Выход", null, (_, _) => Exit());
