@@ -2,7 +2,7 @@ using Microsoft.Win32;
 
 namespace VaskoKeyGlow;
 
-/// <summary>Трей-контекст приложения: иконка, меню, хук, горячие клавиши.</summary>
+/// <summary>Трей-контекст приложения: иконка, меню, хук, горячие клавиши, автообновление.</summary>
 public sealed class TrayApp : ApplicationContext
 {
     private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -40,6 +40,7 @@ public sealed class TrayApp : ApplicationContext
         menu.Items.Add(_moveItem);
         menu.Items.Add("Настройки…", null, (_, _) => OpenSettings());
         menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("Проверить обновления…", null, async (_, _) => await CheckUpdates(manual: true));
         menu.Items.Add(_autostartItem);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Выход", null, (_, _) => Exit());
@@ -61,6 +62,66 @@ public sealed class TrayApp : ApplicationContext
         }
 
         _overlay.Show();
+
+        // Автообновление: первая проверка через 15 секунд, дальше — каждые 4 часа
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(TimeSpan.FromSeconds(15));
+            await CheckUpdates(manual: false);
+        });
+        _updateTimer = new System.Threading.Timer(
+            _ => _ = CheckUpdates(manual: false),
+            null,
+            TimeSpan.FromHours(4),
+            TimeSpan.FromHours(4));
+    }
+
+    private System.Threading.Timer? _updateTimer;
+    private bool _updateChecking;
+    private string? _pendingUpdateFile;
+
+    private async Task CheckUpdates(bool manual)
+    {
+        if (_updateChecking) return;
+        _updateChecking = true;
+        try
+        {
+            var info = await Updater.CheckAsync();
+            if (info == null)
+            {
+                if (manual)
+                    MessageBox.Show($"У вас последняя версия — {Updater.CurrentVersion}.",
+                        "VaskoKeyGlow", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            Updater.Log($"найдена версия {info.Version}, скачиваю");
+            string? file = await Updater.DownloadAsync(info);
+            if (file == null)
+            {
+                Updater.Log("не удалось скачать обновление");
+                if (manual)
+                    MessageBox.Show("Не удалось скачать обновление. Попробуйте позже.",
+                        "VaskoKeyGlow", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            _pendingUpdateFile = file;
+            Updater.Log($"версия {info.Version} скачана, предлагаю перезапуск");
+            var choice = MessageBox.Show(
+                $"Обновление {info.Version} готово.\n\nПерезапустить сейчас и установить? " +
+                "Если выбрать «Нет», обновление установится при следующем выходе из приложения.",
+                "VaskoKeyGlow", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
+            if (choice == DialogResult.Yes)
+            {
+                Updater.LaunchInstallerAndExit(file);
+                Exit();
+            }
+        }
+        finally
+        {
+            _updateChecking = false;
+        }
     }
 
     private void OnHotkey(int id)
@@ -115,6 +176,12 @@ public sealed class TrayApp : ApplicationContext
 
     private void Exit()
     {
+        // Отложенное обновление — ставим при выходе (как autoInstallOnAppQuit в VaskoTick)
+        if (_pendingUpdateFile != null)
+        {
+            Updater.Log("установка отложенного обновления при выходе");
+            Updater.LaunchInstallerAndExit(_pendingUpdateFile);
+        }
         _settings.PosX = _overlay.Location.X;
         _settings.PosY = _overlay.Location.Y;
         _settings.Save();
