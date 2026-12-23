@@ -8,6 +8,9 @@ public enum Finger
     RIndex, RMiddle, RRing, RPinky
 }
 
+/// <summary>Форма клавиши Enter: ansi — широкая (по умолчанию), iso — Г-образная, big — прямоугольная на два ряда.</summary>
+public enum EnterStyle { Ansi, Iso, Big }
+
 public sealed class KeyDef
 {
     public required int Vk { get; init; }
@@ -15,6 +18,8 @@ public sealed class KeyDef
     public required Finger Finger { get; init; }
     public string Fallback { get; init; } = "";
     public bool IsModifier { get; init; }
+    public int RowSpan { get; init; } = 1;     // 2 — клавиша на два ряда (big Enter)
+    public bool LShape { get; init; }          // Г-образный Enter (ISO)
 }
 
 public static class Vk
@@ -36,9 +41,55 @@ public static class KeyboardModel
     private static KeyDef K(int vk, float w, Finger f, string fallback = "", bool mod = false) =>
         new() { Vk = vk, Width = w, Finger = f, Fallback = fallback, IsModifier = mod };
 
-    /// <summary>Строит строки клавиш. ISO добавляет OEM_102 между левым Shift и Z.</summary>
-    public static List<List<KeyDef>> Build(bool iso)
+    /// <summary>Строит строки клавиш. iso102 добавляет OEM_102 между левым Shift и Z.</summary>
+    public static List<List<KeyDef>> Build(bool iso102, EnterStyle enterStyle)
     {
+        var row2 = new List<KeyDef>
+        {
+            K(Vk.TAB, 1.5f, Finger.LPinky, "Tab", true),
+            K(Vk.Q, 1, Finger.LPinky, "Q"), K(Vk.W, 1, Finger.LRing, "W"),
+            K(Vk.E, 1, Finger.LMiddle, "E"), K(Vk.R, 1, Finger.LIndex, "R"),
+            K(Vk.T, 1, Finger.LIndex, "T"), K(Vk.Y, 1, Finger.RIndex, "Y"),
+            K(Vk.U, 1, Finger.RIndex, "U"), K(Vk.I, 1, Finger.RMiddle, "I"),
+            K(Vk.O, 1, Finger.RRing, "O"), K(Vk.P, 1, Finger.RPinky, "P"),
+            K(Vk.OEM_4, 1, Finger.RPinky, "["), K(Vk.OEM_6, 1, Finger.RPinky, "]"),
+        };
+        var row3 = new List<KeyDef>();
+
+        switch (enterStyle)
+        {
+            case EnterStyle.Ansi:
+                row2.Add(K(Vk.OEM_5, 1.5f, Finger.RPinky, "\\"));
+                row3.Add(K(Vk.CAPITAL, 1.75f, Finger.LPinky, "Caps", true));
+                AddHomeLetters(row3);
+                row3.Add(K(Vk.RETURN, 2.25f, Finger.RPinky, "Enter", true));
+                break;
+
+            case EnterStyle.Iso:
+                // Г-образный Enter: верх нависает над правым краем ряда 3, \ переезжает в ряд 3
+                row3.Add(K(Vk.CAPITAL, 1.75f, Finger.LPinky, "Caps", true));
+                AddHomeLetters(row3);
+                row3.Add(K(Vk.OEM_5, 1, Finger.RPinky, "\\"));
+                row3.Add(new KeyDef
+                {
+                    Vk = Vk.RETURN, Width = 1.25f, Finger = Finger.RPinky,
+                    Fallback = "Enter", IsModifier = true, LShape = true,
+                });
+                break;
+
+            case EnterStyle.Big:
+                // Большой прямоугольный Enter на два ряда (ряды 2–3), \ переезжает в ряд 3
+                row2.Add(new KeyDef
+                {
+                    Vk = Vk.RETURN, Width = 1.5f, Finger = Finger.RPinky,
+                    Fallback = "Enter", IsModifier = true, RowSpan = 2,
+                });
+                row3.Add(K(Vk.CAPITAL, 1.5f, Finger.LPinky, "Caps", true));
+                AddHomeLetters(row3);
+                row3.Add(K(Vk.OEM_5, 1, Finger.RPinky, "\\"));
+                break;
+        }
+
         var rows = new List<List<KeyDef>>
         {
             new()
@@ -52,32 +103,12 @@ public static class KeyboardModel
                 K(Vk.OEM_MINUS, 1, Finger.RPinky, "-"), K(Vk.OEM_PLUS, 1, Finger.RPinky, "="),
                 K(Vk.BACK, 2, Finger.RPinky, "⌫", true),
             },
-            new()
-            {
-                K(Vk.TAB, 1.5f, Finger.LPinky, "Tab", true),
-                K(Vk.Q, 1, Finger.LPinky, "Q"), K(Vk.W, 1, Finger.LRing, "W"),
-                K(Vk.E, 1, Finger.LMiddle, "E"), K(Vk.R, 1, Finger.LIndex, "R"),
-                K(Vk.T, 1, Finger.LIndex, "T"), K(Vk.Y, 1, Finger.RIndex, "Y"),
-                K(Vk.U, 1, Finger.RIndex, "U"), K(Vk.I, 1, Finger.RMiddle, "I"),
-                K(Vk.O, 1, Finger.RRing, "O"), K(Vk.P, 1, Finger.RPinky, "P"),
-                K(Vk.OEM_4, 1, Finger.RPinky, "["), K(Vk.OEM_6, 1, Finger.RPinky, "]"),
-                K(Vk.OEM_5, 1.5f, Finger.RPinky, "\\"),
-            },
-            new()
-            {
-                K(Vk.CAPITAL, 1.75f, Finger.LPinky, "Caps", true),
-                K(Vk.A, 1, Finger.LPinky, "A"), K(Vk.S, 1, Finger.LRing, "S"),
-                K(Vk.D, 1, Finger.LMiddle, "D"), K(Vk.F, 1, Finger.LIndex, "F"),
-                K(Vk.G, 1, Finger.LIndex, "G"), K(Vk.H, 1, Finger.RIndex, "H"),
-                K(Vk.J, 1, Finger.RIndex, "J"), K(Vk.K, 1, Finger.RMiddle, "K"),
-                K(Vk.L, 1, Finger.RRing, "L"), K(Vk.OEM_1, 1, Finger.RPinky, ";"),
-                K(Vk.OEM_7, 1, Finger.RPinky, "'"),
-                K(Vk.RETURN, 2.25f, Finger.RPinky, "Enter", true),
-            },
+            row2,
+            row3,
         };
 
-        var row4 = new List<KeyDef> { K(Vk.LSHIFT, iso ? 1.25f : 2.25f, Finger.LPinky, "Shift", true) };
-        if (iso) row4.Add(K(Vk.OEM_102, 1, Finger.LPinky, "\\"));
+        var row4 = new List<KeyDef> { K(Vk.LSHIFT, iso102 ? 1.25f : 2.25f, Finger.LPinky, "Shift", true) };
+        if (iso102) row4.Add(K(Vk.OEM_102, 1, Finger.LPinky, "\\"));
         row4.AddRange(new[]
         {
             K(Vk.Z, 1, Finger.LPinky, "Z"), K(Vk.X, 1, Finger.LRing, "X"),
@@ -102,6 +133,19 @@ public static class KeyboardModel
         });
 
         return rows;
+    }
+
+    private static void AddHomeLetters(List<KeyDef> row3)
+    {
+        row3.AddRange(new[]
+        {
+            K(Vk.A, 1, Finger.LPinky, "A"), K(Vk.S, 1, Finger.LRing, "S"),
+            K(Vk.D, 1, Finger.LMiddle, "D"), K(Vk.F, 1, Finger.LIndex, "F"),
+            K(Vk.G, 1, Finger.LIndex, "G"), K(Vk.H, 1, Finger.RIndex, "H"),
+            K(Vk.J, 1, Finger.RIndex, "J"), K(Vk.K, 1, Finger.RMiddle, "K"),
+            K(Vk.L, 1, Finger.RRing, "L"), K(Vk.OEM_1, 1, Finger.RPinky, ";"),
+            K(Vk.OEM_7, 1, Finger.RPinky, "'"),
+        });
     }
 
     /// <summary>Приглушённые цвета зон пальцев.</summary>
