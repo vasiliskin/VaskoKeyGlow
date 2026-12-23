@@ -1,67 +1,100 @@
+using System.Text.Json;
+
 namespace VaskoKeyGlow;
 
-/// <summary>Диалог настроек: прозрачность, масштаб, затухание, схема клавиатуры.</summary>
+/// <summary>
+/// Диалог настроек: прозрачность, масштаб, затухание, схема клавиатуры.
+/// Изменения применяются сразу (живой предпросмотр); «Отмена» откатывает к снимку.
+/// </summary>
 public sealed class SettingsForm : Form
 {
-    public SettingsForm(Settings settings)
+    private static readonly string[] ScaleValues = { "S", "M", "L" };
+    private static readonly string[] ScaleNames = { "S — мелкий", "M — средний", "L — крупный" };
+
+    public SettingsForm(Settings settings, Action applyLive)
     {
+        string snapshot = JsonSerializer.Serialize(settings);
+
         Text = "VaskoKeyGlow — настройки";
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
-        ClientSize = new Size(320, 260);
+        ClientSize = new Size(360, 260);
 
         int y = 16;
 
-        var lblOpacity = new Label { Text = "Прозрачность:", Left = 16, Top = y + 4, Width = 110 };
+        var lblOpacity = new Label { Left = 16, Top = y + 4, Width = 160 };
         var trackOpacity = new TrackBar
         {
-            Left = 130, Top = y, Width = 170, Minimum = 10, Maximum = 100,
+            Left = 180, Top = y, Width = 160, Minimum = 10, Maximum = 100,
             Value = Math.Clamp(settings.OpacityPercent, 10, 100), TickFrequency = 10,
+        };
+        void UpdateOpacityLabel() =>
+            lblOpacity.Text = $"Прозрачность: {trackOpacity.Value} %";
+        UpdateOpacityLabel();
+        trackOpacity.ValueChanged += (_, _) =>
+        {
+            UpdateOpacityLabel();
+            settings.OpacityPercent = trackOpacity.Value;
+            applyLive();
         };
         y += 48;
 
-        var lblScale = new Label { Text = "Масштаб:", Left = 16, Top = y + 4, Width = 110 };
+        var lblScale = new Label { Text = "Масштаб:", Left = 16, Top = y + 4, Width = 160 };
         var comboScale = new ComboBox
         {
-            Left = 130, Top = y, Width = 170, DropDownStyle = ComboBoxStyle.DropDownList,
+            Left = 180, Top = y, Width = 160, DropDownStyle = ComboBoxStyle.DropDownList,
         };
-        comboScale.Items.AddRange(new object[] { "S", "M", "L" });
-        comboScale.SelectedItem = settings.Scale;
-        if (comboScale.SelectedIndex < 0) comboScale.SelectedIndex = 1;
+        comboScale.Items.AddRange(ScaleNames);
+        int scaleIndex = Array.IndexOf(ScaleValues, settings.Scale);
+        comboScale.SelectedIndex = scaleIndex >= 0 ? scaleIndex : 1;
+        comboScale.SelectedIndexChanged += (_, _) =>
+        {
+            settings.Scale = ScaleValues[comboScale.SelectedIndex];
+            applyLive();
+        };
         y += 40;
 
         var chkFade = new CheckBox
         {
-            Text = "Затухание при простое", Left = 16, Top = y, Width = 200,
+            Text = "Затухание при простое", Left = 16, Top = y, Width = 210,
             Checked = settings.FadeEnabled,
         };
         var numFade = new NumericUpDown
         {
-            Left = 230, Top = y - 2, Width = 70, Minimum = 1, Maximum = 120,
+            Left = 235, Top = y - 2, Width = 70, Minimum = 1, Maximum = 120,
             Value = Math.Clamp(settings.FadeSeconds, 1, 120),
         };
-        var lblFadeSec = new Label { Text = "сек", Left = 302, Top = y + 2, Width = 20 };
+        var lblFadeSec = new Label { Text = "сек", Left = 310, Top = y + 2, Width = 30 };
+        chkFade.CheckedChanged += (_, _) => { settings.FadeEnabled = chkFade.Checked; applyLive(); };
+        numFade.ValueChanged += (_, _) => { settings.FadeSeconds = (int)numFade.Value; applyLive(); };
         y += 36;
 
         var chkIso = new CheckBox
         {
-            Text = "Схема ISO (доп. клавиша у левого Shift)", Left = 16, Top = y, Width = 290,
+            Text = "Схема ISO (доп. клавиша у левого Shift)", Left = 16, Top = y, Width = 330,
             Checked = settings.IsoLayout,
         };
+        chkIso.CheckedChanged += (_, _) => { settings.IsoLayout = chkIso.Checked; applyLive(); };
         y += 44;
 
-        var btnOk = new Button { Text = "OK", DialogResult = DialogResult.OK, Left = 130, Top = y, Width = 80 };
-        var btnCancel = new Button { Text = "Отмена", DialogResult = DialogResult.Cancel, Left = 220, Top = y, Width = 80 };
+        var btnOk = new Button { Text = "OK", DialogResult = DialogResult.OK, Left = 160, Top = y, Width = 85 };
+        var btnCancel = new Button { Text = "Отмена", DialogResult = DialogResult.Cancel, Left = 255, Top = y, Width = 85 };
 
-        btnOk.Click += (_, _) =>
+        btnCancel.Click += (_, _) =>
         {
-            settings.OpacityPercent = trackOpacity.Value;
-            settings.Scale = comboScale.SelectedItem?.ToString() ?? "M";
-            settings.FadeEnabled = chkFade.Checked;
-            settings.FadeSeconds = (int)numFade.Value;
-            settings.IsoLayout = chkIso.Checked;
+            // Откат к снимку на момент открытия
+            var original = JsonSerializer.Deserialize<Settings>(snapshot);
+            if (original != null)
+            {
+                settings.OpacityPercent = original.OpacityPercent;
+                settings.Scale = original.Scale;
+                settings.FadeEnabled = original.FadeEnabled;
+                settings.FadeSeconds = original.FadeSeconds;
+                settings.IsoLayout = original.IsoLayout;
+                applyLive();
+            }
         };
 
         Controls.AddRange(new Control[]
