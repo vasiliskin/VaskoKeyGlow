@@ -19,7 +19,7 @@ public sealed class Settings
         Path.Combine(AppContext.BaseDirectory, "vaskokeyglow.settings.json");
 
     [JsonIgnore]
-    public int KeyUnit => Scale switch { "S" => 22, "L" => 38, _ => 30 };
+    public int KeyUnit => Scale switch { "S" => 30, "L" => 48, _ => 38 };
 
     public static Settings Load()
     {
