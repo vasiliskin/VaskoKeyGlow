@@ -1,7 +1,7 @@
 ; VaskoKeyGlow — скрипт установщика Inno Setup
-; Сборка: iscc /DAppVersion=0.2.0 installer/VaskoKeyGlow.iss
+; Сборка: iscc /DAppVersion=0.6.2 installer/VaskoKeyGlow.iss
 #ifndef AppVersion
-  #define AppVersion "0.2.0"
+  #define AppVersion "0.6.2"
 #endif
 
 [Setup]
@@ -16,6 +16,10 @@ Compression=lzma2
 SolidCompression=yes
 PrivilegesRequired=lowest
 WizardStyle=modern
+; Перед заменой файлов закрыть запущенное приложение
+CloseApplications=yes
+CloseApplicationsFilter=VaskoKeyGlow.exe
+RestartApplications=no
 
 [Tasks]
 Name: "desktopicon"; Description: "Ярлык на рабочий стол"; Flags: unchecked
