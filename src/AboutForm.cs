@@ -11,6 +11,7 @@ public sealed class AboutForm : Form
     public AboutForm()
     {
         Text = "О программе — VaskoKeyGlow";
+        Icon = AppIcon.Get();
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = false;
@@ -25,7 +26,7 @@ public sealed class AboutForm : Form
         };
         var lblDesc = new Label
         {
-            Text = "Оверлей-подсказка клавиатуры для обучения слепой печати.",
+            Text = "Оверлей-подсказка для слепой печати.",
             Left = 20, Top = 52, Width = 340,
         };
         var lblVersion = new Label
