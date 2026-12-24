@@ -171,9 +171,9 @@ public sealed class OverlayForm : Form
         Width = (int)(maxWidth * unit) + pad * 2 + gap;
         Height = _rows.Count * unit + (_rows.Count - 1) * gap + pad * 2;
 
-        if (!keepPosition || _settings.PosX < 0)
+        if (!keepPosition)
         {
-            if (_settings.PosX >= 0)
+            if (_settings.PosX != int.MinValue)
             {
                 Location = new Point(_settings.PosX, _settings.PosY);
             }
