@@ -28,7 +28,7 @@ public sealed class TrayApp : ApplicationContext
             catch (InvalidOperationException) { /* окно закрывается */ }
         };
 
-        _moveItem = new ToolStripMenuItem("Переместить (режим настройки)") { CheckOnClick = true };
+        _moveItem = new ToolStripMenuItem("Переместить (Ctrl+Alt + мышь)") { CheckOnClick = true };
         _moveItem.CheckedChanged += (_, _) => _overlay.MoveMode = _moveItem.Checked;
 
         _autostartItem = new ToolStripMenuItem("Автозапуск с Windows") { CheckOnClick = true };
@@ -48,7 +48,7 @@ public sealed class TrayApp : ApplicationContext
 
         _tray = new NotifyIcon
         {
-            Icon = CreateIcon(),
+            Icon = AppIcon.Get(),
             Text = "VaskoKeyGlow — подсказка клавиатуры",
             ContextMenuStrip = menu,
             Visible = true,
@@ -200,23 +200,5 @@ public sealed class TrayApp : ApplicationContext
             _hook.Dispose();
         }
         base.Dispose(disposing);
-    }
-
-    /// <summary>Простая иконка трея, генерируется в рантайме (без файла ресурсов).</summary>
-    private static Icon CreateIcon()
-    {
-        var bmp = new Bitmap(32, 32);
-        using (var g = Graphics.FromImage(bmp))
-        {
-            g.Clear(Color.FromArgb(70, 130, 200));
-            using var font = new Font("Segoe UI", 16, FontStyle.Bold, GraphicsUnit.Pixel);
-            using var brush = new SolidBrush(Color.White);
-            var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-            g.DrawString("VK", font, brush, new Rectangle(0, 0, 32, 32), sf);
-        }
-        IntPtr hIcon = bmp.GetHicon();
-        var icon = Icon.FromHandle(hIcon);
-        bmp.Dispose();
-        return icon;
     }
 }
