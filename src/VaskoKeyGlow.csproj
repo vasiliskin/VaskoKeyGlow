@@ -13,8 +13,15 @@
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
-    <Version>0.7.0</Version>
+    <Version>0.8.0</Version>
     <Description>Полупрозрачный оверлей клавиатуры для обучения слепой печати</Description>
+    <ApplicationIcon>..\assets\icon.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="..\assets\icon.png">
+      <LogicalName>VaskoKeyGlow.assets.icon.png</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
 
 </Project>
