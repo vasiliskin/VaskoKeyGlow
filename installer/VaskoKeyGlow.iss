@@ -1,7 +1,7 @@
 ; VaskoKeyGlow — скрипт установщика Inno Setup
-; Сборка: iscc /DAppVersion=0.6.2 installer/VaskoKeyGlow.iss
+; Сборка: iscc /DAppVersion=0.8.0 installer/VaskoKeyGlow.iss
 #ifndef AppVersion
-  #define AppVersion "0.6.2"
+  #define AppVersion "0.8.0"
 #endif
 
 [Setup]
@@ -16,6 +16,7 @@ Compression=lzma2
 SolidCompression=yes
 PrivilegesRequired=lowest
 WizardStyle=modern
+SetupIconFile=..\assets\icon.ico
 ; Перед заменой файлов закрыть запущенное приложение
 CloseApplications=yes
 CloseApplicationsFilter=VaskoKeyGlow.exe
