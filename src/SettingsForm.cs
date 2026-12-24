@@ -23,6 +23,7 @@ public sealed class SettingsForm : Form
         string snapshot = JsonSerializer.Serialize(settings);
 
         Text = "VaskoKeyGlow — настройки";
+        Icon = AppIcon.Get();
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = false;
