@@ -12,8 +12,9 @@ public sealed class Settings
     public bool IsoLayout { get; set; }
     public string EnterStyle { get; set; } = "ansi";   // ansi / iso / big
     public bool AutoStart { get; set; }
-    public int PosX { get; set; } = -1;
-    public int PosY { get; set; } = -1;
+    // int.MinValue = «позиция не задана» (отрицательные координаты валидны: монитор левее/выше основного)
+    public int PosX { get; set; } = int.MinValue;
+    public int PosY { get; set; } = int.MinValue;
 
     [JsonIgnore]
     public static string FilePath =>
